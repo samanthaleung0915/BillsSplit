@@ -354,7 +354,7 @@
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                     <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm col-span-2 sm:col-span-1">
                         <div class="flex items-center justify-between text-slate-500 mb-1">
-                            <span class="text-xs font-semibold uppercase tracking-wider">Total Trip Spend</span>
+                            <span class="text-xs font-semibold uppercase tracking-wider">Total Spend</span>
                             <i data-lucide="wallet" class="w-4 h-4 text-indigo-500"></i>
                         </div>
                         <div id="stat-total-spend" class="text-2xl font-extrabold text-slate-900 tracking-tight">HK$0.00</div>
@@ -2015,7 +2015,7 @@
 
         function setupPwaManifestAndIcon() {
             try {
-                const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="40" fill="#4f46e5"/><path d="M52 54h76v18H99v54H81V72H52V54z" fill="#ffffff"/></svg>`;
+                const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><defs><linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="180" height="180" rx="42" fill="url(#bgGrad)"/><rect x="14" y="14" width="152" height="152" rx="32" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/><text x="90" y="122" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Inter, Arial, sans-serif" font-size="104" font-weight="800" fill="#ffffff">B</text></svg>`;
                 const iconUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgIcon)}`;
 
                 const appleIconLink = document.getElementById('apple-touch-icon');
