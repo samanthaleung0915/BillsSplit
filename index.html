@@ -171,7 +171,7 @@
                 </div>
 
                 <!-- Share Link Button -->
-                <button id="share-link-btn" type="button" title="Copy room link with latest saved data" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 transition cursor-pointer">
+                <button id="share-link-btn" type="button" title="Copy room link with saved snapshot" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 transition cursor-pointer">
                     <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
                     <span>Share Link</span>
                 </button>
@@ -189,7 +189,7 @@
                 </button>
 
                 <!-- Save Trip State Button -->
-                <button id="save-trip-btn" type="button" title="Save latest bills and repayments into link & cloud" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition cursor-pointer">
+                <button id="save-trip-btn" type="button" title="Save latest bills and repayments" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition cursor-pointer">
                     <i data-lucide="save" class="w-3.5 h-3.5"></i>
                     <span>Save</span>
                 </button>
@@ -496,11 +496,9 @@
         let isRoomUnlocked = true;
         let passcodeModalMode = 'unlock';
 
-        // 5-friend sample trip example
         const getSampleState = () => ({
             tripTitle: "The Gang's Bills Split",
             currency: 'HK$',
-            updatedAt: 0,
             members: [
                 { id: 'm1', name: 'A (Alex)' },
                 { id: 'm2', name: 'B (Ben)' },
@@ -560,7 +558,6 @@
         let state = {
             tripTitle: "The Gang's Bills Split",
             currency: 'HK$',
-            updatedAt: 0,
             members: [],
             expenses: [],
             payments: []
@@ -683,92 +680,19 @@
             cancelBtn.addEventListener('click', handleCancel);
         }
 
-        // ---------- URL Hash Snapshot Helpers (Triple-Layer Persistence) ----------
-        function encodeStateToUrlSafe(obj) {
-            try {
-                const json = JSON.stringify(obj);
-                const bytes = new TextEncoder().encode(json);
-                let bin = '';
-                for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-                return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-            } catch (_) {
-                return '';
-            }
-        }
-
-        function decodeStateFromUrlSafe(encoded) {
-            try {
-                if (!encoded) return null;
-                let b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
-                while (b64.length % 4) b64 += '=';
-                const bin = atob(b64);
-                const bytes = new Uint8Array(bin.length);
-                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-                return JSON.parse(new TextDecoder().decode(bytes));
-            } catch (_) {
-                return null;
-            }
-        }
-
-        function readHashSnapshot() {
-            try {
-                const hash = (window.location.hash || '').replace(/^#/, '');
-                if (!hash) return null;
-                const params = new URLSearchParams(hash);
-                const s = params.get('s');
-                if (!s) return null;
-                const decoded = decodeStateFromUrlSafe(s);
-                if (!decoded || !Array.isArray(decoded.members) || decoded.members.length === 0) return null;
-                return {
-                    tripTitle: typeof decoded.tripTitle === 'string' && decoded.tripTitle.trim() ? decoded.tripTitle.trim() : "The Gang's Bills Split",
-                    currency: typeof decoded.currency === 'string' ? decoded.currency : 'HK$',
-                    updatedAt: Number(decoded.updatedAt) || Date.now(),
-                    passHash: typeof decoded.passHash === 'string' ? decoded.passHash : '',
-                    members: decoded.members,
-                    expenses: Array.isArray(decoded.expenses) ? decoded.expenses : [],
-                    payments: Array.isArray(decoded.payments) ? decoded.payments : []
-                };
-            } catch (_) {
-                return null;
-            }
-        }
-
-        async function writeSnapshotToUrl() {
-            try {
-                const passHash = roomPasscode ? await hashPasscode(roomPasscode) : '';
-                const payload = {
-                    tripTitle: state.tripTitle,
-                    currency: state.currency,
-                    updatedAt: state.updatedAt || Date.now(),
-                    passHash,
-                    members: state.members,
-                    expenses: state.expenses,
-                    payments: state.payments
-                };
-                const encoded = encodeStateToUrlSafe(payload);
-                if (encoded) {
-                    const relUrl = `${window.location.pathname}?room=${encodeURIComponent(roomId)}#s=${encoded}`;
-                    history.replaceState(null, '', relUrl);
-                    return `${window.location.origin}${relUrl}`;
-                }
-            } catch (_) {}
-            return `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomId)}`;
-        }
-
         function getOrCreateRoomId() {
             try {
                 const params = new URLSearchParams(window.location.search);
                 let id = params.get('room');
-                if (!id && window.location.hash) {
-                    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-                    id = hashParams.get('room');
+                if (!id && window.location.hash && window.location.hash.startsWith('#room=')) {
+                    id = window.location.hash.slice(6).split('&')[0];
                 }
                 if (!id) {
                     id = 'ts_' + Math.random().toString(36).substring(2, 10);
                 }
                 id = id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'ts_default';
                 try {
-                    const currentHash = window.location.hash || '';
+                    const currentHash = window.location.hash && window.location.hash.startsWith('#s=') ? window.location.hash : '';
                     const newUrl = `${window.location.pathname}?room=${encodeURIComponent(id)}${currentHash}`;
                     history.replaceState(null, '', newUrl);
                 } catch (_) {}
@@ -776,6 +700,62 @@
             } catch (_) {
                 return 'ts_default';
             }
+        }
+
+        function encodeSnapshotToHash(dataObj) {
+            try {
+                const jsonStr = JSON.stringify(dataObj);
+                const bytes = new TextEncoder().encode(jsonStr);
+                let binary = '';
+                for (let i = 0; i < bytes.length; i++) {
+                    binary += String.fromCharCode(bytes[i]);
+                }
+                const b64 = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+                return `#s=${b64}`;
+            } catch (_) {
+                return '';
+            }
+        }
+
+        function decodeSnapshotFromHash() {
+            try {
+                const h = window.location.hash || '';
+                if (!h.startsWith('#s=')) return null;
+                let b64 = h.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+                while (b64.length % 4) b64 += '=';
+                const binary = atob(b64);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) {
+                    bytes[i] = binary.charCodeAt(i);
+                }
+                const jsonStr = new TextDecoder().decode(bytes);
+                const parsed = JSON.parse(jsonStr);
+                if (parsed && Array.isArray(parsed.members) && parsed.members.length > 0) {
+                    return parsed;
+                }
+                return null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function syncUrlSnapshot(passHash = '') {
+            try {
+                const snapObj = {
+                    tripTitle: state.tripTitle,
+                    currency: state.currency,
+                    members: state.members,
+                    expenses: state.expenses,
+                    payments: state.payments,
+                    passHash: passHash || undefined,
+                    updatedAt: Date.now()
+                };
+                const hashStr = encodeSnapshotToHash(snapObj);
+                if (hashStr && hashStr.length < 32000) {
+                    const newUrl = `${window.location.pathname}?room=${encodeURIComponent(roomId)}${hashStr}`;
+                    history.replaceState(null, '', newUrl);
+                }
+            } catch (_) {}
         }
 
         function getRoomTopic() {
@@ -858,7 +838,7 @@
             modal.classList.remove('flex');
         }
 
-        async function loadState() {
+        function loadState() {
             roomId = getOrCreateRoomId();
             try {
                 roomPasscode = localStorage.getItem(getRoomPasscodeStorageKey()) || '';
@@ -867,67 +847,48 @@
             }
             updatePasscodeUi();
 
-            const hashSnapshot = readHashSnapshot();
-            let localParsed = null;
+            const hashSnap = decodeSnapshotFromHash();
+            if (hashSnap && Array.isArray(hashSnap.members) && hashSnap.members.length > 0) {
+                state = {
+                    tripTitle: typeof hashSnap.tripTitle === 'string' && hashSnap.tripTitle.trim() ? hashSnap.tripTitle.trim() : "The Gang's Bills Split",
+                    currency: typeof hashSnap.currency === 'string' ? hashSnap.currency : 'HK$',
+                    members: hashSnap.members,
+                    expenses: Array.isArray(hashSnap.expenses) ? hashSnap.expenses : [],
+                    payments: Array.isArray(hashSnap.payments) ? hashSnap.payments : []
+                };
+                saveState(true);
+                return;
+            }
+
             try {
                 const raw = localStorage.getItem(getRoomStorageKey());
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && Array.isArray(parsed.members) && parsed.members.length > 0) {
-                        localParsed = {
+                        state = {
                             tripTitle: typeof parsed.tripTitle === 'string' && parsed.tripTitle.trim() ? parsed.tripTitle.trim() : "The Gang's Bills Split",
                             currency: typeof parsed.currency === 'string' ? parsed.currency : 'HK$',
-                            updatedAt: Number(parsed.updatedAt) || 0,
-                            passHash: typeof parsed.passHash === 'string' ? parsed.passHash : '',
                             members: parsed.members,
                             expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
                             payments: Array.isArray(parsed.payments) ? parsed.payments : []
                         };
+                        syncUrlSnapshot();
+                        return;
                     }
                 }
             } catch (_) {}
 
-            let chosen = null;
-            if (hashSnapshot && localParsed) {
-                chosen = (hashSnapshot.updatedAt >= localParsed.updatedAt) ? hashSnapshot : localParsed;
-            } else {
-                chosen = hashSnapshot || localParsed;
-            }
-
-            if (chosen) {
-                if (chosen.passHash) {
-                    const localHash = roomPasscode ? await hashPasscode(roomPasscode) : '';
-                    if (!localHash || localHash !== chosen.passHash) {
-                        isRoomUnlocked = false;
-                        localStorage.setItem(`${getRoomStorageKey()}_locked_payload`, JSON.stringify(chosen));
-                        state = getSampleState();
-                        openPasscodeModal('unlock', false);
-                        return;
-                    }
-                }
-                state = {
-                    tripTitle: chosen.tripTitle,
-                    currency: chosen.currency,
-                    updatedAt: chosen.updatedAt || Date.now(),
-                    members: chosen.members,
-                    expenses: chosen.expenses,
-                    payments: chosen.payments
-                };
-                saveState(true);
-                await writeSnapshotToUrl();
-                return;
-            }
-
             state = getSampleState();
             saveState(true);
+            syncUrlSnapshot();
         }
 
         function saveState(silent = false) {
             try {
-                state.updatedAt = Date.now();
                 localStorage.setItem(getRoomStorageKey(), JSON.stringify(state));
+                syncUrlSnapshot();
                 if (!silent) {
-                    showToast('Saved locally on this device.', 'success');
+                    showToast('Saved locally & updated link snapshot!', 'success');
                 }
             } catch (_) {
                 if (!silent) {
@@ -937,15 +898,18 @@
         }
 
         async function pushStateToRoom(silent = false) {
-            saveState(true);
-            const fullShareUrl = await writeSnapshotToUrl();
-            if (!roomId) return fullShareUrl;
+            const passHash = roomPasscode ? await hashPasscode(roomPasscode) : '';
             try {
-                const passHash = roomPasscode ? await hashPasscode(roomPasscode) : '';
+                localStorage.setItem(getRoomStorageKey(), JSON.stringify(state));
+            } catch (_) {}
+            syncUrlSnapshot(passHash);
+
+            if (!roomId) return false;
+            try {
                 const payload = JSON.stringify({
                     ...state,
                     passHash,
-                    updatedAt: state.updatedAt || Date.now()
+                    updatedAt: Date.now()
                 });
                 const res = await fetch(`${SYNC_BASE_URL}/${getRoomTopic()}`, {
                     method: 'POST',
@@ -953,14 +917,14 @@
                 });
                 if (!res.ok) throw new Error('Sync failed');
                 if (!silent) {
-                    showToast('Saved to Link & Cloud! Bookmark or copy Share Link.', 'success');
+                    showToast('Saved to link, device & Room!', 'success');
                 }
-                return fullShareUrl;
+                return true;
             } catch (_) {
                 if (!silent) {
-                    showToast('Saved to URL & Device! (Cloud sync unavailable right now)', 'info');
+                    showToast('Saved to link & device (cloud sync busy).', 'success');
                 }
-                return fullShareUrl;
+                return false;
             }
         }
 
@@ -987,10 +951,6 @@
                 }
 
                 if (latestData) {
-                    if (silent && (state.updatedAt || 0) >= (Number(latestData.updatedAt) || 0)) {
-                        return false;
-                    }
-
                     if (latestData.passHash) {
                         const localHash = roomPasscode ? await hashPasscode(roomPasscode) : '';
                         if (!localHash || localHash !== latestData.passHash) {
@@ -1005,13 +965,11 @@
                     state = {
                         tripTitle: latestData.tripTitle || state.tripTitle,
                         currency: latestData.currency || state.currency,
-                        updatedAt: Number(latestData.updatedAt) || Date.now(),
                         members: latestData.members,
                         expenses: Array.isArray(latestData.expenses) ? latestData.expenses : [],
                         payments: Array.isArray(latestData.payments) ? latestData.payments : []
                     };
                     saveState(true);
-                    await writeSnapshotToUrl();
                     syncFormParticipants(true);
                     renderAll();
                     if (!silent) {
@@ -1020,7 +978,7 @@
                     return true;
                 }
                 if (!silent) {
-                    showToast('No newer cloud updates found.', 'info');
+                    showToast('No remote updates found yet.', 'info');
                 }
                 return false;
             } catch (_) {
@@ -1177,6 +1135,18 @@
                 balances,
                 transfers
             };
+        }
+
+        function getExpenseSplitLabel(item) {
+            if (item.splitMode === 'exact') return 'Exact split';
+            if (item.splitMode === 'shares') return 'Shares split';
+            const participantCount = item.splits
+                ? Object.values(item.splits).filter(v => (Number(v) || 0) > 0.0001).length
+                : state.members.length;
+            if (participantCount > 0 && participantCount < state.members.length) {
+                return `Equal split (${participantCount} ${participantCount === 1 ? 'person' : 'people'})`;
+            }
+            return 'Equal split';
         }
 
         function renderAll() {
@@ -1463,25 +1433,25 @@
                     `;
                 } else {
                     settlementsList.innerHTML = summary.transfers.map(t => `
-                        <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="font-bold text-sm text-rose-700 bg-rose-50 border border-rose-200/70 px-2.5 py-1 rounded-lg truncate">${escapeHtml(t.fromName)}</span>
-                                <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
-                                <span class="font-bold text-sm text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-lg truncate">${escapeHtml(t.toName)}</span>
+                        <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="font-bold text-sm text-rose-700 bg-rose-50 border border-rose-200/70 px-2.5 py-1 rounded-lg truncate">${escapeHtml(t.fromName)}</span>
+                                    <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                                    <span class="font-bold text-sm text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-lg truncate">${escapeHtml(t.toName)}</span>
+                                </div>
+                                <div class="text-base font-extrabold text-slate-900 pl-0.5">${formatRoundedMoney(t.amount)}</div>
                             </div>
-                            <div class="flex items-center gap-2.5 ml-auto">
-                                <span class="text-base font-extrabold text-slate-900">${formatRoundedMoney(t.amount)}</span>
-                                <button
-                                    type="button"
-                                    data-quick-settle-from="${escapeHtml(t.fromId)}"
-                                    data-quick-settle-to="${escapeHtml(t.toId)}"
-                                    data-quick-settle-amount="${t.amount.toFixed(2)}"
-                                    title="Log this transfer as paid"
-                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
-                                >
-                                    Mark Paid
-                                </button>
-                            </div>
+                            <button
+                                type="button"
+                                data-quick-settle-from="${escapeHtml(t.fromId)}"
+                                data-quick-settle-to="${escapeHtml(t.toId)}"
+                                data-quick-settle-amount="${t.amount.toFixed(2)}"
+                                title="Log this transfer as paid"
+                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer shrink-0"
+                            >
+                                Mark Paid
+                            </button>
                         </div>
                     `).join('');
                 }
@@ -1573,7 +1543,7 @@
                             `;
                         }
 
-                        const modeLabel = item.splitMode === 'exact' ? 'Exact split' : item.splitMode === 'shares' ? 'Shares split' : 'Equal split';
+                        const modeLabel = getExpenseSplitLabel(item);
                         return `
                             <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition">
                                 <div class="flex items-center gap-3 min-w-0">
@@ -1583,7 +1553,7 @@
                                     <div class="min-w-0">
                                         <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.title)}</p>
                                         <p class="text-xs text-slate-500 truncate">
-                                            Paid by <span class="font-semibold text-slate-700">${escapeHtml(getMemberName(item.payerId))}</span> • ${modeLabel}
+                                            Paid by <span class="font-semibold text-slate-700">${escapeHtml(getMemberName(item.payerId))}</span> • ${escapeHtml(modeLabel)}
                                         </p>
                                     </div>
                                 </div>
@@ -1702,7 +1672,6 @@
             titleInput?.addEventListener('input', (e) => {
                 state.tripTitle = e.target.value.trim() || "The Gang's Bills Split";
                 saveState(true);
-                writeSnapshotToUrl();
             });
 
             const currencySelect = document.getElementById('currency-select');
@@ -1713,9 +1682,11 @@
             });
 
             document.getElementById('share-link-btn')?.addEventListener('click', async () => {
-                const shareUrl = await pushStateToRoom(true);
+                const passHash = roomPasscode ? await hashPasscode(roomPasscode) : '';
+                syncUrlSnapshot(passHash);
+                const shareUrl = window.location.href;
                 const ok = copyToClipboardFallback(shareUrl);
-                showToast(ok ? 'Copied Share Link with latest saved bills!' : shareUrl, ok ? 'success' : 'info');
+                showToast(ok ? `Copied Room link with snapshot!` : shareUrl, ok ? 'success' : 'info');
             });
 
             document.getElementById('set-passcode-btn')?.addEventListener('click', () => {
@@ -1757,18 +1728,16 @@
                         state = {
                             tripTitle: lockedData.tripTitle || state.tripTitle,
                             currency: lockedData.currency || state.currency,
-                            updatedAt: Number(lockedData.updatedAt) || Date.now(),
                             members: lockedData.members || state.members,
                             expenses: lockedData.expenses || [],
                             payments: lockedData.payments || []
                         };
                         saveState(true);
-                        await writeSnapshotToUrl();
                         updatePasscodeUi();
                         closePasscodeModal();
                         syncFormParticipants(true);
                         renderAll();
-                        showToast('Room unlocked & remembered on this device!', 'success');
+                        showToast('Room unlocked!', 'success');
                         return;
                     } catch (_) {}
                 }
@@ -2039,9 +2008,9 @@
                 if (appleIconLink) appleIconLink.href = iconUrl;
 
                 const manifestObj = {
-                    name: "BillsSplit",
-                    short_name: "BillsSplit",
-                    start_url: window.location.pathname + window.location.search + window.location.hash,
+                    name: 'BillsSplit',
+                    short_name: 'BillsSplit',
+                    start_url: window.location.pathname + window.location.search,
                     display: 'standalone',
                     background_color: '#f8fafc',
                     theme_color: '#4f46e5',
@@ -2056,8 +2025,8 @@
             } catch (_) {}
         }
 
-        window.addEventListener('DOMContentLoaded', async () => {
-            await loadState();
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
             syncFormParticipants(true);
             setupEventListeners();
             renderAll();
